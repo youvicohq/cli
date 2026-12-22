@@ -14,19 +14,21 @@ npm install -g @youvico/cli
 
 ### Configure
 
-Prompt for a YouViCo API key, check it, and save it locally:
+Log in with your browser, then choose a workspace and what the CLI may access:
 
 ```sh
-youvico auth api
+youvico auth login
 ```
 
-The key is stored in `~/.config/youvico/config.json` with `0600` permissions and is never printed in full. Set `YOUVICO_CONFIG_DIR` to use another directory.
+To save an API key instead, run `youvico auth api`. On a remote machine without a local browser, use an API key.
+
+The credential is stored in `~/.config/youvico/config.json` with `0600` permissions. Set `YOUVICO_CONFIG_DIR` to use another directory. `youvico auth clear` removes it, and you can revoke a login under [Connected apps](https://platform.youvico.com/connected-apps).
 
 The CLI uses the first credential it finds:
 
 1. The `YOUVICO_API_KEY` environment variable
 2. [Workload identity](https://platform.youvico.com/docs/guides/workload-identity-federation), when `YOUVICO_WIF_RULE_ID` is set together with `YOUVICO_IDENTITY_TOKEN_FILE` or `YOUVICO_IDENTITY_TOKEN`
-3. The saved API key
+3. The saved login or API key
 
 With workload identity, every command exchanges the identity token once. If the issuer rejects reused tokens (`jti`), each command needs a new token.
 

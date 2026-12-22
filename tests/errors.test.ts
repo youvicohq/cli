@@ -21,7 +21,7 @@ test.each([
     for (const text of [title, "Server message.", "Code: SOME_CODE", "Details: {\"property\":\"keyword\"}", "Request ID: req-1"]) {
         expect(result.stderr).toContain(text);
     }
-    expect(result.stderr.includes("youvico auth api")).toBe(status === 401);
+    expect(result.stderr.includes("youvico auth login")).toBe(status === 401);
 });
 
 test.each([

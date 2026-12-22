@@ -3,7 +3,7 @@ import { YouvicoError } from "@youvico/api";
 import { formatFailure } from "./ui.js";
 
 export const AUTH_HINTS = [
-    "Run: youvico auth api",
+    "Run: youvico auth login",
     "Or set: YOUVICO_API_KEY"
 ];
 

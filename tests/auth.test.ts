@@ -79,7 +79,7 @@ test("commands without a credential explain how to set one", async () => {
 
     expect((await run("auth status", { env })).stdout).toContain("Authentication is not configured");
     await expect(run("project list.deleted", { env })).resolves.toMatchObject({
-        exitCode: 1, stderr: expect.stringContaining("youvico auth api")
+        exitCode: 1, stderr: expect.stringContaining("youvico auth login")
     });
     expect(requests).toEqual([]);
 });

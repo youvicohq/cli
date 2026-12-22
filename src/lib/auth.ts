@@ -1,6 +1,7 @@
 import { Client, credentials } from "@youvico/api";
 
 import { readConfig, type Env } from "./config.js";
+import { savedLogin } from "./oauth.js";
 
 const DEFAULT_TIMEOUT_MS = 30_000;
 const API_KEY_PREVIEW_LENGTH = 19;
@@ -8,9 +9,9 @@ const SHORT_API_KEY_PREVIEW_LENGTH = 4;
 
 export type Auth =
     | { source: "environment" | "config"; apiKey: string } |
-    { source: "workload-identity" };
+    { source: "workload-identity" | "login" };
 
-/** Finds the credential to use: `YOUVICO_API_KEY`, then workload identity, then the saved API key. */
+/** Finds the credential to use: `YOUVICO_API_KEY`, then workload identity, then the saved login or API key. */
 export async function resolveAuth(env: Env): Promise<Auth | undefined> {
     if (env.YOUVICO_API_KEY) {
         return { source: "environment", apiKey: env.YOUVICO_API_KEY };
@@ -19,14 +20,18 @@ export async function resolveAuth(env: Env): Promise<Auth | undefined> {
         return { source: "workload-identity" };
     }
 
-    const { apiKey } = await readConfig(env);
+    const { apiKey, login } = await readConfig(env);
+    if (login) {
+        return { source: "login" };
+    }
+
     return apiKey ? { source: "config", apiKey } : undefined;
 }
 
 export async function requireAuth(env: Env) {
     const auth = await resolveAuth(env);
     if (!auth) {
-        throw new Error("No API key configured. Run `youvico auth api` or set YOUVICO_API_KEY.");
+        throw new Error("Not logged in. Run `youvico auth login` or set YOUVICO_API_KEY.");
     }
 
     return auth;
@@ -36,12 +41,18 @@ export async function createClient(env: Env, auth: Auth) {
     const { baseUrl, timeoutMs = DEFAULT_TIMEOUT_MS } = await readConfig(env);
 
     return new Client({
-        credentials: auth.source === "workload-identity"
-            ? credentials.workloadIdentity({ ruleId: env.YOUVICO_WIF_RULE_ID })
-            : credentials.apiKey({ key: auth.apiKey }),
+        credentials: credentialsFor(env, auth),
         baseUrl,
         timeoutMs
     });
+}
+
+function credentialsFor(env: Env, auth: Auth) {
+    switch (auth.source) {
+        case "workload-identity": return credentials.workloadIdentity({ ruleId: env.YOUVICO_WIF_RULE_ID });
+        case "login": return savedLogin(env);
+        default: return credentials.apiKey({ key: auth.apiKey });
+    }
 }
 
 /** Checks the credential against the API and describes what it belongs to. */
@@ -50,9 +61,8 @@ export async function describeAuth(env: Env, auth: Auth) {
 
     return [
         `Workspace: ${workspace.name} (${workspace.id})`,
-        auth.source === "workload-identity"
-            ? `Trust rule: ${env.YOUVICO_WIF_RULE_ID}`
-            : `API key: ${maskApiKey(auth.apiKey)}`,
+        ...auth.source === "workload-identity" ? [`Trust rule: ${env.YOUVICO_WIF_RULE_ID}`] : [],
+        ..."apiKey" in auth ? [`API key: ${maskApiKey(auth.apiKey)}`] : [],
         `Scopes: ${scopes.join(", ") || "none"}`
     ].join("\n");
 }
