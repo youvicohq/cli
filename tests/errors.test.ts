@@ -1,44 +1,37 @@
-import { describe, expect, test } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 
 import { formatError } from "../src/lib/errors.js";
+import { run, stubApi } from "./support.js";
 
-describe("formatError", () => {
-    test("maps 401 to a rich authentication message with next steps", () => {
-        const message = formatError(Object.assign(new Error("API key expired."), { status: 401 }));
+afterEach(() => vi.unstubAllGlobals());
 
-        expect(message).toContain("❌ Authentication failed");
-        expect(message).toContain("API key expired.");
-        expect(message).toContain("youvico auth api");
-    });
+test.each([
+    [401, "Authentication failed"],
+    [403, "Request forbidden"],
+    [404, "API request failed"],
+    [429, "Rate limit exceeded"]
+])("a %i response is reported as %s", async (status, title) => {
+    stubApi(() => Response.json(
+        { error: { code: "SOME_CODE", message: "Server message.", details: { property: "keyword" } } },
+        { status, headers: { "x-youvico-request-id": "req-1" } }
+    ));
+    const result = await run("project get --id P1");
 
-    test("maps 403 to a rich permission message using the server message", () => {
-        const message = formatError(Object.assign(new Error("You cannot access this project."), { status: 403 }));
+    expect(result).toMatchObject({ exitCode: 1, stdout: "" });
+    for (const text of [title, "Server message.", "Code: SOME_CODE", "Details: {\"property\":\"keyword\"}", "Request ID: req-1"]) {
+        expect(result.stderr).toContain(text);
+    }
+    expect(result.stderr.includes("youvico auth api")).toBe(status === 401);
+});
 
-        expect(message).toContain("❌ Request forbidden");
-        expect(message).toContain("You cannot access this project.");
-    });
+test.each([
+    new DOMException("This operation was aborted", "AbortError"),
+    new TypeError("fetch failed", { cause: Object.assign(new Error("connect"), { code: "ECONNREFUSED" }) }),
+    Object.assign(new Error("read"), { code: "ECONNRESET" })
+])("%s is reported as a network error", (error) => {
+    expect(formatError(error)).toContain("Network error");
+});
 
-    test("uses server messages for other API errors", () => {
-        const message = formatError(Object.assign(new Error("File not found."), { status: 404, code: "FILE_NOT_FOUND" }));
-
-        expect(message).toContain("❌ API request failed");
-        expect(message).toContain("File not found.");
-        expect(message).toContain("Code: FILE_NOT_FOUND");
-    });
-
-    test("maps timeout and network failures with retry hints", () => {
-        const message = formatError(Object.assign(new Error("boom"), { code: "ETIMEDOUT" }));
-
-        expect(message).toContain("❌ Network error");
-        expect(message).toContain("connection timed out");
-        expect(message).toContain("youvico config set --timeout-ms 60000");
-    });
-
-    test("formats local validation errors without branding them as API failures", () => {
-        const message = formatError(new Error("Provide at least one config option: --base-url or --timeout-ms."));
-
-        expect(message).toContain("❌ Command failed");
-        expect(message).toContain("Provide at least one config option");
-        expect(message).not.toContain("YouViCo error");
-    });
+test("other errors keep their message", () => {
+    expect(formatError(new Error("Pass --yes."))).toBe("❌ Command failed\n\nPass --yes.");
 });

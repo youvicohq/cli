@@ -1,24 +1,29 @@
-import type { Command } from "commander";
+import type { RegisterCommands } from "../lib/context.js";
+import { yesOption } from "../lib/options.js";
 
-import { registerDeleteSkillVersionCommand } from "./skill-version/delete.js";
-import { registerGetSkillVersionCommand } from "./skill-version/get.js";
-import { registerPublishSkillVersionCommand } from "./skill-version/publish.js";
-import type { CommandContext } from "../lib/command.js";
+export const registerSkillVersionCommands: RegisterCommands = (program, { client, print, confirm }) => {
+    const version = program.command("skill-version").description("Work with skill versions");
 
-export function registerSkillVersionCommands(
-    program: Command,
-    stdout: CommandContext["stdout"],
-    stderr: CommandContext["stderr"],
-    getClient: CommandContext["getClient"]
-) {
-    const skillVersion = program
-        .command("skill-version")
-        .description("Work with skill versions");
+    version
+        .command("publish")
+        .description("Upload a new version, which becomes the skill's default")
+        .requiredOption("--skill <id>", "skill ID")
+        .requiredOption("--path <path>", "zip of a folder that contains SKILL.md")
+        .action(async ({ skill, path }) => print(await (await client()).skills.publishVersion(skill, { path })));
 
-    const context = { program, stdout, stderr, getClient };
+    version
+        .command("download.url")
+        .description("Issue a download URL for a version's package")
+        .requiredOption("--id <id>", "skill version ID")
+        .action(async ({ id }) => print(await (await client()).skillVersions.getDownloadUrl(id)));
 
-    skillVersion.action(() => skillVersion.outputHelp());
-    registerPublishSkillVersionCommand(skillVersion, context);
-    registerGetSkillVersionCommand(skillVersion, context);
-    registerDeleteSkillVersionCommand(skillVersion, context);
-}
+    version
+        .command("delete")
+        .description("Delete a version")
+        .requiredOption("--id <id>", "skill version ID")
+        .addOption(yesOption())
+        .action(async ({ id, yes }) => {
+            await confirm("Delete skill version", id, yes);
+            print(await (await client()).skillVersions.delete(id));
+        });
+};

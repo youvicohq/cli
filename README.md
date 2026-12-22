@@ -4,8 +4,6 @@ Official command-line interface for YouViCo.
 
 The CLI is built with TypeScript and uses the official [`@youvico/api`](https://www.npmjs.com/package/@youvico/api) SDK.
 
-Visit the [YouViCo CLI guide](https://developers.youvico.com/guides/cli) for full usage documentation.
-
 ## Getting Started
 
 ### Install
@@ -16,56 +14,73 @@ npm install -g @youvico/cli
 
 ### Configure
 
-Prompt for a YouViCo API key and save it locally:
+Prompt for a YouViCo API key, check it, and save it locally:
 
 ```sh
 youvico auth api
 ```
 
-Saved API keys are stored in `~/.config/youvico/config.json` with `0600` permissions. The key is never printed in CLI output.
+The key is stored in `~/.config/youvico/config.json` with `0600` permissions and is never printed in full. Set `YOUVICO_CONFIG_DIR` to use another directory.
 
-You can also provide an API key with `YOUVICO_API_KEY`.
+The CLI uses the first credential it finds:
+
+1. The `YOUVICO_API_KEY` environment variable
+2. [Workload identity](https://platform.youvico.com/docs/guides/workload-identity-federation), when `YOUVICO_WIF_RULE_ID` is set together with `YOUVICO_IDENTITY_TOKEN_FILE` or `YOUVICO_IDENTITY_TOKEN`
+3. The saved API key
+
+With workload identity, every command exchanges the identity token once. If the issuer rejects reused tokens (`jti`), each command needs a new token.
 
 ### Basic Usage
 
 ```sh
-youvico project search --query="launch"
-youvico file upload.file --project=<project-id> --path=./file.mp4
-youvico comment list --file=<file-id>
-youvico comment list --project=<project-id>
-youvico comment-attachment upload --file=<file-id> --path=./review.pdf
-youvico comment-attachment upload --project=<project-id> --path=./brief.pdf
-youvico comment create --file=<file-id> --attachment=<attachment-id> --content="Review attached"
-youvico comment-attachment delete --id=<attachment-id>
+youvico project search --keyword launch
+youvico file upload.file --project <project-id> --path ./file.mp4
+youvico comment list --file <file-id>
+youvico comment-attachment upload --file <file-id> --path ./review.pdf
+youvico comment create --file <file-id> --attachment <attachment-id> --content "Review attached"
+youvico file upload.generate --project <project-id> --output-type IMAGE --model <model-id> --prompt "A sneaker on a marble table"
 ```
-
-Command results are printed as JSON.
 
 ## Commands
 
-```sh
-youvico auth --help
-youvico config --help
-youvico project --help
-youvico file --help
-youvico folder --help
-youvico comment --help
-youvico comment-attachment --help
-youvico comment-reaction --help
-youvico skill --help
-youvico skill-version --help
-```
+| Command | Works with |
+| --- | --- |
+| `auth`, `config` | Credentials and CLI settings |
+| `workspace` | Members, credits, and usage |
+| `project`, `project-member`, `access-link`, `schedule` | Projects and who can access them |
+| `folder`, `file` | Folders, files, uploads, and AI generation |
+| `ai-model`, `generation-attachment` | Models and reference files for AI generation |
+| `comment`, `comment-attachment`, `comment-reaction` | Comments |
+| `skill`, `skill-version` | Skills |
 
-Use `--help` on any command for available options and examples:
+Add `--help` to any command to see its subcommands and options.
 
-```sh
-youvico file upload.file --help
-youvico comment-attachment upload --help
-```
+### Output
+
+Except for `auth` and the `config` confirmations, commands print JSON to stdout: the API response, or `{ "ok": true }` when the API returns nothing. Errors and prompts go to stderr.
+
+| Exit code | Meaning |
+| --- | --- |
+| `0` | Success |
+| `1` | The command failed |
+| `130` | You declined or left a prompt |
+
+Commands that delete something ask first. Pass `--yes` to skip the prompt, which is required without a terminal.
+
+## Upgrading from 3.x
+
+- `project search` takes `--keyword` instead of `--query`, and pages with `--next` and `--prev` instead of `--page`. `--sort` and `--direction` are gone.
+- `file update` no longer moves files, so `--folder` and `--clear-folder` are gone. `file update.tag` no longer accepts `IN_PROGRESS`.
+- New files and folders are not shared with restricted reviewers unless you pass `--allow-restricted`.
+- `comment-reaction` takes `--emoji thumbs_up` instead of `--type 👍`.
+- `skill create` and `skill-version publish` take a zip package with `--path`. `skill update` only changes `--default-version`.
+- `skill-version download.url` replaces `skill-version get`.
+- `--approve` is gone. Use `--yes`, which `skill delete` and `skill-version delete` now need in scripts too.
+- Delete commands print `{ "ok": true }`, and upload commands print `{ "data": { "id": "..." } }` like other create commands.
 
 ## Docs
 
-See the [YouViCo CLI guide](https://developers.youvico.com/guides/cli), [SDK guide](https://developers.youvico.com/guides/sdk), and [API reference](https://developers.youvico.com/api-references/project/search) for full documentation.
+See the [YouViCo developer docs](https://platform.youvico.com/docs/guides/getting-started).
 
 ## Requirements
 
@@ -77,6 +92,7 @@ The CLI supports Node.js 20 and higher.
 pnpm install
 pnpm test
 pnpm run typecheck
+pnpm run lint
 pnpm run build
 pnpm run pack:dry-run
 ```

@@ -1,4 +1,15 @@
-import { formatErrorMessage } from "./ui.js";
+import { YouvicoError } from "@youvico/api";
+
+import { formatFailure } from "./ui.js";
+
+export const AUTH_HINTS = [
+    "Run: youvico auth api",
+    "Or set: YOUVICO_API_KEY"
+];
+
+/** The user declined or left a prompt. */
+export class CancelledError extends Error {
+}
 
 const NETWORK_ERROR_CODES = new Set([
     "ETIMEDOUT",
@@ -8,91 +19,53 @@ const NETWORK_ERROR_CODES = new Set([
     "EAI_AGAIN"
 ]);
 
-function statusFrom(error: unknown) {
-    const value = error as { status?: unknown; statusCode?: unknown; response?: { status?: unknown } };
-    const status = Number(value?.status ?? value?.statusCode ?? value?.response?.status);
-    return Number.isFinite(status) ? status : undefined;
-}
-
-function codeFrom(error: unknown) {
-    return (error as { code?: unknown })?.code;
-}
-
 export function formatError(error: unknown) {
-    const status = statusFrom(error);
-    if (status === 401) {
-        return formatErrorMessage({
-            title: "Authentication failed",
-            body: apiMessageFrom(error, "The request has an invalid or missing API key."),
+    if (error instanceof YouvicoError) {
+        return formatFailure({
+            title: apiErrorTitle(error.status),
+            body: error.message,
             hints: [
-                "Run: youvico auth api",
-                "Or set: YOUVICO_API_KEY"
+                ...error.code ? [`Code: ${error.code}`] : [],
+                ...error.details ? [`Details: ${JSON.stringify(error.details)}`] : [],
+                ...error.requestId ? [`Request ID: ${error.requestId}`] : [],
+                ...error.status === 401 ? AUTH_HINTS : []
             ]
         });
     }
-    if (status === 403) {
-        return formatErrorMessage({
-            title: "Request forbidden",
-            body: apiMessageFrom(error, "The API key is valid but has insufficient permission.")
-        });
-    }
-    if (status !== undefined) {
-        const code = codeFrom(error);
-        return formatErrorMessage({
-            title: "API request failed",
-            body: apiMessageFrom(error, "The request failed."),
-            hints: typeof code === "string" ? [`Code: ${code}`] : undefined
-        });
-    }
 
-    const code = codeFrom(error);
-    if (typeof code === "string" && NETWORK_ERROR_CODES.has(code)) {
-        return formatNetworkError();
-    }
-
-    if (error instanceof Error && /\b(timed out|fetch failed)\b/i.test(error.message)) {
-        return formatNetworkError();
-    }
-
-    if (error instanceof Error && error.message) {
-        return formatErrorMessage({
-            title: "Command failed",
-            body: error.message
+    if (isNetworkError(error)) {
+        return formatFailure({
+            title: "Network error",
+            body: "The connection timed out or could not reach YouViCo.",
+            hints: [
+                "Check your connection",
+                "Verify the configured base URL: youvico config get",
+                "Increase the timeout: youvico config set --timeout-ms 60000"
+            ]
         });
     }
 
-    return formatErrorMessage({
+    return formatFailure({
         title: "Command failed",
-        body: "The request failed."
+        body: error instanceof Error && error.message ? error.message : String(error)
     });
 }
 
-function formatNetworkError() {
-    return formatErrorMessage({
-        title: "Network error",
-        body: "The connection timed out or could not reach YouViCo.",
-        hints: [
-            "Check your connection",
-            "Verify the configured base URL",
-            "Increase timeout: youvico config set --timeout-ms 60000"
-        ]
-    });
+function apiErrorTitle(status: number) {
+    switch (status) {
+        case 401: return "Authentication failed";
+        case 403: return "Request forbidden";
+        case 429: return "Rate limit exceeded";
+        default: return "API request failed";
+    }
 }
 
-function apiMessageFrom(error: unknown, fallback: string) {
-    if (error instanceof Error && error.message) {
-        return error.message;
+function isNetworkError(error: unknown) {
+    if (!(error instanceof Error)) {
+        return false;
     }
 
-    const bodyMessage = (error as { body?: { message?: unknown } })?.body?.message;
-    if (typeof bodyMessage === "string" && bodyMessage) {
-        return bodyMessage;
-    }
-
-    const responseMessage = (error as { response?: { data?: { message?: unknown } } })?.response?.data?.message;
-    if (typeof responseMessage === "string" && responseMessage) {
-        return responseMessage;
-    }
-
-    return fallback;
+    // The SDK aborts a request that exceeds its timeout, and fetch wraps socket errors in `cause`.
+    const code = (error as NodeJS.ErrnoException).code ?? (error.cause as NodeJS.ErrnoException | undefined)?.code;
+    return ["AbortError", "TimeoutError"].includes(error.name) || error.message === "fetch failed" || (code !== undefined && NETWORK_ERROR_CODES.has(code));
 }

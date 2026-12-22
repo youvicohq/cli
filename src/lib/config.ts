@@ -2,49 +2,24 @@ import { chmod, mkdir, readFile, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
 
-type ConfigOptions = {
-    configDir?: string;
-    env?: NodeJS.ProcessEnv | Record<string, string | undefined>;
-};
+export type Env = Record<string, string | undefined>;
 
-type AuthConfig = {
+export type Config = {
     apiKey?: string;
     baseUrl?: string;
     timeoutMs?: number;
 };
 
-export type ApiKeySource = "env" | "config";
-
-export type ApiKeyResult = {
-    apiKey: string;
-    source: ApiKeySource;
-};
-
-const API_KEY_PREVIEW_LENGTH = 19;
-const SHORT_API_KEY_PREVIEW_LENGTH = 4;
-
-export type ClientConfig = {
-    baseUrl?: string;
-    timeoutMs?: number;
-};
-
-export function resolveConfigDir(options: ConfigOptions = {}) {
-    return (
-        options.configDir ??
-        options.env?.YOUVICO_CONFIG_DIR ??
-        path.join(homedir(), ".config", "youvico")
-    );
+function configPath(env: Env) {
+    return path.join(env.YOUVICO_CONFIG_DIR || path.join(homedir(), ".config", "youvico"), "config.json");
 }
 
-export function resolveConfigPath(options: ConfigOptions = {}) {
-    return path.join(resolveConfigDir(options), "config.json");
-}
+export async function readConfig(env: Env): Promise<Config> {
+    const file = configPath(env);
+    let raw: string;
 
-export async function readConfig(options: ConfigOptions = {}): Promise<AuthConfig> {
     try {
-        const raw = await readFile(resolveConfigPath(options), "utf8");
-        const parsed = JSON.parse(raw) as AuthConfig;
-        return parsed && typeof parsed === "object" ? parsed : {};
+        raw = await readFile(file, "utf8");
     }
     catch (error) {
         if ((error as NodeJS.ErrnoException).code === "ENOENT") {
@@ -52,98 +27,28 @@ export async function readConfig(options: ConfigOptions = {}): Promise<AuthConfi
         }
         throw error;
     }
-}
 
-export async function readApiKey(options: ConfigOptions = {}): Promise<ApiKeyResult | null> {
-    const envApiKey = options.env?.YOUVICO_API_KEY ?? process.env.YOUVICO_API_KEY;
-    if (envApiKey) {
-        return { apiKey: envApiKey, source: "env" };
+    try {
+        const parsed: unknown = JSON.parse(raw);
+
+        if (typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)) {
+            return parsed;
+        }
+    }
+    catch {
+        // Reported below, together with JSON that is not an object.
     }
 
-    const config = await readConfig(options);
-    if (config.apiKey) {
-        return { apiKey: config.apiKey, source: "config" };
-    }
-
-    return null;
+    throw new Error(`${file} is not a valid config file. Fix or delete it.`);
 }
 
-export async function writeApiKey(apiKey: string, options: ConfigOptions = {}) {
-    const config = await readConfig(options);
-    await writeConfig({ ...config, apiKey }, options);
-}
+/** Merges `changes` into the saved config. A key set to `undefined` is removed. */
+export async function updateConfig(env: Env, changes: Config) {
+    const file = configPath(env);
+    const config = { ...await readConfig(env), ...changes };
 
-async function writeConfig(config: AuthConfig, options: ConfigOptions = {}) {
-    const configDir = resolveConfigDir(options);
-    const configPath = resolveConfigPath(options);
-    await mkdir(configDir, { recursive: true, mode: 0o700 });
-    await writeFile(
-        configPath,
-        `${JSON.stringify(config, null, 2)}\n`,
-        { mode: 0o600 }
-    );
-    await chmod(configPath, 0o600);
-}
-
-export async function clearApiKey(options: ConfigOptions = {}) {
-    const config = await readConfig(options);
-    delete config.apiKey;
-    await writeConfig(config, options);
-}
-
-export function maskApiKey(apiKey: string) {
-    const previewLength = apiKey.length >= API_KEY_PREVIEW_LENGTH
-        ? API_KEY_PREVIEW_LENGTH
-        : SHORT_API_KEY_PREVIEW_LENGTH;
-    return `${apiKey.slice(0, previewLength)}....`;
-}
-
-export async function getAuthStatus(options: ConfigOptions = {}) {
-    const apiKey = await readApiKey(options);
-    if (!apiKey) {
-        return { configured: false as const };
-    }
-
-    return {
-        configured: true as const,
-        source: apiKey.source,
-        apiKeyPreview: maskApiKey(apiKey.apiKey)
-    };
-}
-
-export async function getClientConfig(options: ConfigOptions = {}): Promise<ClientConfig> {
-    const config = await readConfig(options);
-
-    return {
-        baseUrl: config.baseUrl,
-        timeoutMs: config.timeoutMs
-    };
-}
-
-export async function setClientConfig(
-    values: ClientConfig,
-    options: ConfigOptions = {}
-) {
-    const config = await readConfig(options);
-    if (values.baseUrl !== undefined) {
-        config.baseUrl = values.baseUrl;
-    }
-    if (values.timeoutMs !== undefined) {
-        config.timeoutMs = values.timeoutMs;
-    }
-    await writeConfig(config, options);
-}
-
-export async function clearClientConfig(
-    keys: Array<keyof ClientConfig>,
-    options: ConfigOptions = {}
-) {
-    const config = await readConfig(options);
-    if (keys.includes("baseUrl")) {
-        delete config.baseUrl;
-    }
-    if (keys.includes("timeoutMs")) {
-        delete config.timeoutMs;
-    }
-    await writeConfig(config, options);
+    await mkdir(path.dirname(file), { recursive: true, mode: 0o700 });
+    await writeFile(file, `${JSON.stringify(config, null, 2)}\n`, { mode: 0o600 });
+    // `mode` applies only to new files.
+    await chmod(file, 0o600);
 }

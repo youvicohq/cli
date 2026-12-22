@@ -1,22 +1,44 @@
-import type { Command } from "commander";
+import path from "node:path";
 
-import { registerDeleteCommentAttachmentCommand } from "./comment-attachment/delete.js";
-import { registerUploadCommentAttachmentCommand } from "./comment-attachment/upload.js";
-import type { CommandContext } from "../lib/command.js";
+import { Option } from "@commander-js/extra-typings";
 
-export function registerCommentAttachmentCommands(
-    program: Command,
-    stdout: CommandContext["stdout"],
-    stderr: CommandContext["stderr"],
-    getClient: CommandContext["getClient"]
-) {
-    const commentAttachment = program
-        .command("comment-attachment")
-        .description("Work with comment attachments");
+import type { RegisterCommands } from "../lib/context.js";
+import { requireTarget, yesOption } from "../lib/options.js";
 
-    const context = { program, stdout, stderr, getClient };
+export const registerCommentAttachmentCommands: RegisterCommands = (program, { client, print, confirm }) => {
+    const attachment = program.command("comment-attachment").description("Work with comment attachments");
 
-    commentAttachment.action(() => commentAttachment.outputHelp());
-    registerUploadCommentAttachmentCommand(commentAttachment, context);
-    registerDeleteCommentAttachmentCommand(commentAttachment, context);
-}
+    attachment
+        .command("upload")
+        .description("Upload an attachment for a file or project comment")
+        .option("--file <id>", "file ID")
+        .addOption(new Option("--project <id>", "project ID").conflicts("file"))
+        .requiredOption("--path <path>", "local file path")
+        .option("--name <name>", "attachment name (default: name of the local file)")
+        .action(async (options) => {
+            const target = requireTarget(options);
+            const params = { name: options.name ?? path.basename(options.path), path: options.path };
+            const { commentAttachments } = await client();
+            const data = target.type === "file"
+                ? await commentAttachments.uploadForFile(target.id, params)
+                : await commentAttachments.uploadForProject(target.id, params);
+
+            print({ data });
+        });
+
+    attachment
+        .command("download.url")
+        .description("Issue a download URL")
+        .requiredOption("--id <id>", "comment attachment ID")
+        .action(async ({ id }) => print(await (await client()).commentAttachments.getDownloadUrl(id)));
+
+    attachment
+        .command("delete")
+        .description("Delete an attachment")
+        .requiredOption("--id <id>", "comment attachment ID")
+        .addOption(yesOption())
+        .action(async ({ id, yes }) => {
+            await confirm("Delete comment attachment", id, yes);
+            print(await (await client()).commentAttachments.delete(id));
+        });
+};
