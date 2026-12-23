@@ -1,5 +1,5 @@
 import type { RegisterCommands } from "../lib/context.js";
-import { requireChanges, toReference, yesOption } from "../lib/options.js";
+import { collectReference, requireChanges, toReference, yesOption } from "../lib/options.js";
 
 export const registerFolderCommands: RegisterCommands = (program, { client, print, confirm }) => {
     const folder = program.command("folder").description("Work with folders");
@@ -37,6 +37,16 @@ export const registerFolderCommands: RegisterCommands = (program, { client, prin
         .action(async ({ id, name, allowRestricted }) => {
             const changes = requireChanges({ name, allowRestricted });
             print(await (await client()).folders.update(id, changes));
+        });
+
+    folder
+        .command("update.order")
+        .description("Move folders into a parent and set their display order")
+        .requiredOption("--project <id>", "project ID")
+        .option("--parent <id>", "folder to put the folders in (default: project root)")
+        .requiredOption("--folder <id>", "every folder of the parent in display order, including the ones already there (repeatable)", collectReference)
+        .action(async ({ project, parent, folder: folders }) => {
+            print(await (await client()).folders.updateOrder(project, { parent: toReference(parent) ?? null, folders }));
         });
 
     folder

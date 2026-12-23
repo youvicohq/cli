@@ -10,13 +10,13 @@ export const registerCommentAttachmentCommands: RegisterCommands = (program, { c
 
     attachment
         .command("upload")
-        .description("Upload an attachment for a file or project comment")
+        .description("Upload an attachment for a file, project, or draft comment")
         .option("--file <id>", "file ID")
-        .addOption(new Option("--project <id>", "project ID").conflicts("file"))
+        .addOption(new Option("--project <id>", "project ID, also for a comment on one of its drafts").conflicts("file"))
         .requiredOption("--path <path>", "local file path")
         .option("--name <name>", "attachment name (default: name of the local file)")
         .action(async (options) => {
-            const target = requireTarget(options);
+            const target = requireTarget({ file: options.file, project: options.project });
             const params = { name: options.name ?? path.basename(options.path), path: options.path };
             const { commentAttachments } = await client();
             const data = target.type === "file"

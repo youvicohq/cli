@@ -104,14 +104,15 @@ export function requireChanges<T extends object>(changes: T) {
     return changes;
 }
 
-/** Resolves the `--file` or `--project` a comment command works on. */
-export function requireTarget({ file, project }: { file?: string; project?: string }) {
-    if (file !== undefined) {
-        return { type: "file", id: file } as const;
-    }
-    if (project !== undefined) {
-        return { type: "project", id: project } as const;
+/** Resolves which one of several ID options, such as `--file` or `--project`, a command works on. */
+export function requireTarget<Type extends string>(targets: Record<Type, string | undefined>) {
+    for (const type in targets) {
+        const id = targets[type];
+
+        if (id !== undefined) {
+            return { type, id };
+        }
     }
 
-    throw new Error("Pass either --file or --project.");
+    throw new Error(`Pass one of ${Object.keys(targets).map(type => `--${type}`).join(", ")}.`);
 }

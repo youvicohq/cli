@@ -9,6 +9,7 @@ import { registerCommentAttachmentCommands } from "./commands/comment-attachment
 import { registerCommentReactionCommands } from "./commands/comment-reaction.js";
 import { registerCommentCommands } from "./commands/comment.js";
 import { registerConfigCommands } from "./commands/config.js";
+import { registerDraftCommands } from "./commands/draft.js";
 import { registerFileCommands } from "./commands/file.js";
 import { registerFolderCommands } from "./commands/folder.js";
 import { registerGenerationAttachmentCommands } from "./commands/generation-attachment.js";
@@ -34,6 +35,7 @@ const registrars = [
     registerScheduleCommands,
     registerFolderCommands,
     registerFileCommands,
+    registerDraftCommands,
     registerAiModelCommands,
     registerGenerationAttachmentCommands,
     registerCommentCommands,

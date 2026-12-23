@@ -57,7 +57,7 @@ export const registerFileCommands: RegisterCommands = (program, { client, print,
 
     file
         .command("upload.generate")
-        .description("Start generating a file with AI")
+        .description("Start generating a file with AI. `file get` shows its progress under `generation`")
         .requiredOption("--project <id>", "project ID")
         .addOption(outputTypeOption())
         .requiredOption("--model <id>", "model ID from `youvico ai-model list`")
@@ -90,12 +90,6 @@ export const registerFileCommands: RegisterCommands = (program, { client, print,
         });
 
     file
-        .command("ai-job")
-        .description("Get the AI job that generates a file")
-        .requiredOption("--id <id>", "file ID")
-        .action(async ({ id }) => print(await (await client()).files.getAiJob(id)));
-
-    file
         .command("download.url")
         .description("Issue a download URL that works for one hour")
         .requiredOption("--id <id>", "file ID")
@@ -117,6 +111,16 @@ export const registerFileCommands: RegisterCommands = (program, { client, print,
                 allowRestricted
             });
             print(await (await client()).files.update(id, changes));
+        });
+
+    file
+        .command("update.order")
+        .description("Move files into a folder and set their display order")
+        .requiredOption("--project <id>", "project ID")
+        .option("--folder <id>", "folder to put the files in (default: project root)")
+        .requiredOption("--file <id>", "every file of the folder in display order, including the ones already there (repeatable)", collectReference)
+        .action(async ({ project, folder, file: files }) => {
+            print(await (await client()).files.updateOrder(project, { folder: toReference(folder) ?? null, files }));
         });
 
     file

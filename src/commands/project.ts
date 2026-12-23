@@ -10,12 +10,9 @@ export const registerProjectCommands: RegisterCommands = (program, { client, pri
     const project = program.command("project").description("Work with projects");
 
     project
-        .command("search")
-        .description("Search projects by keyword")
-        .requiredOption("--keyword <keyword>", "search keyword")
-        .addOption(nextOption())
-        .addOption(prevOption())
-        .action(async params => print(await (await client()).projects.search(params)));
+        .command("list")
+        .description("List the projects you joined")
+        .action(async () => print(await (await client()).projects.list()));
 
     project
         .command("get")

@@ -35,7 +35,7 @@ With workload identity, every command exchanges the identity token once. If the 
 ### Basic Usage
 
 ```sh
-youvico project search --keyword launch
+youvico workspace search --type FILE --keyword launch
 youvico file upload.file --project <project-id> --path ./file.mp4
 youvico comment list --file <file-id>
 youvico comment-attachment upload --file <file-id> --path ./review.pdf
@@ -48,14 +48,35 @@ youvico file upload.generate --project <project-id> --output-type IMAGE --model 
 | Command | Works with |
 | --- | --- |
 | `auth`, `config` | Credentials and CLI settings |
-| `workspace` | Members, credits, and usage |
+| `workspace` | Search, members, credits, and usage |
 | `project`, `project-member`, `access-link`, `schedule` | Projects and who can access them |
 | `folder`, `file` | Folders, files, uploads, and AI generation |
+| `draft` | Video and image drafts being edited |
 | `ai-model`, `generation-attachment` | Models and reference files for AI generation |
 | `comment`, `comment-attachment`, `comment-reaction` | Comments |
 | `skill`, `skill-version` | Skills |
 
 Add `--help` to any command to see its subcommands and options.
+
+### Edit Drafts
+
+A draft is made of nodes. Read the rules for the node types you need, then send the changes as a JSON file, or pass `--path -` to read them from stdin:
+
+```sh
+youvico draft list.nodes --id <draft-id>
+youvico draft list.node-rules --id <draft-id> --type TRACK TEXT
+youvico draft update.nodes --id <draft-id> --path ./changes.json
+```
+
+```json
+{
+  "created": [{ "type": "TRACK", "parent": null, "data": {} }],
+  "updated": [{ "id": "<node-id>", "data": {} }],
+  "deleted": [{ "id": "<node-id>" }]
+}
+```
+
+A node that cannot be placed is skipped and comes back with `"isApplied": false`, while the command still succeeds. An edit cannot be undone, so run `draft duplicate` before a large one.
 
 ### Output
 
@@ -69,9 +90,15 @@ Except for `auth` and the `config` confirmations, commands print JSON to stdout:
 
 Commands that delete something ask first. Pass `--yes` to skip the prompt, which is required without a terminal.
 
+## Upgrading from 4.x
+
+- `project search` is gone. Use `workspace search --type PROJECT --keyword <keyword>`, or `project list` for the projects you joined.
+- `file ai-job` is gone. `file get` and `file list` show the job's status and error under `generation`.
+- `draft` commands need the `drafts:read` and `drafts:write` scopes. Log in again or use an API key that has them.
+
 ## Upgrading from 3.x
 
-- `project search` takes `--keyword` instead of `--query`, and pages with `--next` and `--prev` instead of `--page`. `--sort` and `--direction` are gone.
+- Lists page with `--next` and `--prev` instead of `--page`.
 - `file update` no longer moves files, so `--folder` and `--clear-folder` are gone. `file update.tag` no longer accepts `IN_PROGRESS`.
 - New files and folders are not shared with restricted reviewers unless you pass `--allow-restricted`.
 - `comment-reaction` takes `--emoji thumbs_up` instead of `--type 👍`.

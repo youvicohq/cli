@@ -5,13 +5,17 @@ import { run, stubApi } from "./support.js";
 afterEach(() => vi.unstubAllGlobals());
 
 test.each<[command: string, method: string, url: string, body?: unknown]>([
+    ["workspace search --type PROJECT --keyword launch --next N", "QUERY", "/workspace/search", { type: "PROJECT", keyword: "launch", next: "N" }],
+    ["workspace search --type FILE --keyword launch --project P1 --user U1 --user U2", "QUERY", "/workspace/search", {
+        type: "FILE", keyword: "launch", project: { id: "P1" }, users: [{ id: "U1" }, { id: "U2" }]
+    }],
     ["workspace members", "GET", "/workspace/members"],
     ["workspace member-credits", "GET", "/workspace/members/credits"],
     ["workspace plan-credits --next N", "QUERY", "/workspace/plan-credits", { next: "N" }],
     ["workspace purchased-credits --prev P", "QUERY", "/workspace/purchased-credits", { prev: "P" }],
     ["workspace usage", "GET", "/workspace/usage"],
 
-    ["project search --keyword launch --next N", "QUERY", "/projects", { keyword: "launch", next: "N" }],
+    ["project list", "GET", "/workspace/projects"],
     ["project get --id P1", "GET", "/projects/P1"],
     ["project create --name Launch --access-range ONLY_PROJECT_MEMBER", "POST", "/projects", {
         name: "Launch", accessRange: "ONLY_PROJECT_MEMBER", members: []
@@ -70,6 +74,12 @@ test.each<[command: string, method: string, url: string, body?: unknown]>([
         name: "Final", parent: { id: "D1" }, allowRestricted: true
     }],
     ["folder update --id D1 --no-allow-restricted", "PATCH", "/folders/D1", { allowRestricted: false }],
+    ["folder update.order --project P1 --folder D2 --folder D1", "PATCH", "/projects/P1/folders.order", {
+        parent: null, folders: [{ id: "D2" }, { id: "D1" }]
+    }],
+    ["folder update.order --project P1 --parent D3 --folder D1", "PATCH", "/projects/P1/folders.order", {
+        parent: { id: "D3" }, folders: [{ id: "D1" }]
+    }],
     ["folder delete --id D1 --yes", "DELETE", "/folders/D1"],
 
     ["file list --project P1", "GET", "/projects/P1/files"],
@@ -92,12 +102,27 @@ test.each<[command: string, method: string, url: string, body?: unknown]>([
     ["file upload.generate.estimate --project P1 --output-type IMAGE --model m --prompt 'A shoe'", "POST", "/projects/P1/files/upload.generate/estimate", {
         output: { type: "IMAGE", model: "m" }, prompt: "A shoe", attachments: []
     }],
-    ["file ai-job --id F1", "GET", "/files/F1/ai-job"],
     ["file download.url --id F1", "POST", "/files/F1/download.url"],
     ["file update --id F1 --name New --allow-restricted", "PATCH", "/files/F1", { name: "New", allowRestricted: true }],
     ["file update --id F1 --no-allow-restricted", "PATCH", "/files/F1", { allowRestricted: false }],
+    ["file update.order --project P1 --file F2 --file F1", "PATCH", "/projects/P1/files.order", {
+        folder: null, files: [{ id: "F2" }, { id: "F1" }]
+    }],
+    ["file update.order --project P1 --folder D1 --file F1", "PATCH", "/projects/P1/files.order", {
+        folder: { id: "D1" }, files: [{ id: "F1" }]
+    }],
     ["file update.tag --id F1 --tag APPROVED", "PATCH", "/files/F1/tag", { tag: "APPROVED" }],
     ["file delete --id F1 --yes", "DELETE", "/files/F1"],
+
+    ["draft list --project P1", "GET", "/projects/P1/drafts"],
+    ["draft get --id R1", "GET", "/drafts/R1"],
+    ["draft create --project P1 --name Teaser --type VIDEO", "POST", "/projects/P1/drafts", { name: "Teaser", type: "VIDEO" }],
+    ["draft duplicate --id R1 --name Copy", "POST", "/drafts/R1/duplicate", { name: "Copy" }],
+    ["draft list.nodes --id R1", "QUERY", "/drafts/R1/nodes", {}],
+    ["draft list.nodes --id R1 --ancestor N1 --type VIDEO --type TEXT --next N", "QUERY", "/drafts/R1/nodes", {
+        ancestor: { id: "N1" }, types: ["VIDEO", "TEXT"], next: "N"
+    }],
+    ["draft list.node-rules --id R1 --type TRACK VIDEO", "QUERY", "/drafts/R1/node-rules", { types: ["TRACK", "VIDEO"] }],
 
     ["ai-model list", "GET", "/ai/models"],
 
@@ -109,11 +134,15 @@ test.each<[command: string, method: string, url: string, body?: unknown]>([
         hasAnchor: false,
         prev: "P"
     }],
+    ["comment list --draft R1", "QUERY", "/drafts/R1/comments", { sort: { type: "createdAt", direction: "asc" } }],
     ["comment get --id C1", "GET", "/comments/C1"],
     ["comment replies --comment C1 --next N", "QUERY", "/comments/C1/replies", { next: "N" }],
     ["comment create --file F1 --anchor 0 --duration 3", "POST", "/files/F1/comments", { anchor: 0, duration: 3 }],
     ["comment create --project P1 --content 'Looks good' --parent C1 --attachment A1 --attachment A2", "POST", "/projects/P1/comments", {
         content: "Looks good", parent: { id: "C1" }, attachments: [{ id: "A1" }, { id: "A2" }]
+    }],
+    ["comment create --draft R1 --content Nice --node N1 --anchor 500", "POST", "/drafts/R1/comments", {
+        content: "Nice", node: { id: "N1" }, anchor: 500
     }],
     ["comment update --id C1 --content Done", "PATCH", "/comments/C1", { content: "Done" }],
     ["comment delete --id C1 --yes", "DELETE", "/comments/C1"],

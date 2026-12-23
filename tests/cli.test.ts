@@ -12,7 +12,7 @@ afterEach(() => vi.unstubAllGlobals());
 test("covers every SDK method except the steps the upload commands run", () => {
     const uploadSteps = /^(start|complete|cancel)(\w*)Upload$|^startFor/;
     const source = readdirSync("src/commands").map(file => readFileSync(`src/commands/${file}`, "utf8")).join("\n");
-    const methods = Object.entries(new Client({ apiKey: "key" }))
+    const methods = Object.entries(new Client({ credentials: async () => "key" }))
         .filter(([name, value]) => typeof value === "object" && !["options", "transport"].includes(name))
         .flatMap(([resource, value]) => Object.keys(value).map(method => ({ resource, method })))
         .filter(({ method }) => !uploadSteps.test(method))
@@ -39,7 +39,8 @@ test("prints help to stdout on request and to stderr for an incomplete command",
 test.each([
     ["project serch", "unknown command 'serch'"],
     ["project get", "required option '--id <id>' not specified"],
-    ["project search --keyword a --next N --prev P", "cannot be used with"],
+    ["workspace search --type FILE --keyword a --next N --prev P", "cannot be used with"],
+    ["workspace search --type PROJECT --keyword a --project P1", "do not work with --type PROJECT"],
     ["project create --name A --access-range ONLY_PROJECT_MEMBER --member U1:OWNER", "must be userId:role"],
     ["project create --name A --access-range ONLY_PROJECT_MEMBER --member U1", "must be userId:role"],
     ["project update --id P1", "Nothing to change"],
@@ -50,13 +51,18 @@ test.each([
     ["file upload.generate --project P1 --output-type IMAGE --model m --configs []", "must be a JSON object"],
     ["schedule update --id S1 --end-date 2026-06-01 --clear-end-date", "cannot be used with"],
     ["access-link update --id L1", "Nothing to change"],
-    ["comment list", "Pass either --file or --project"],
+    ["comment list", "Pass one of --file, --project, --draft."],
     ["comment list --file F1 --project P1", "cannot be used with"],
+    ["comment list --draft R1 --file F1", "cannot be used with"],
+    ["comment create --file F1 --content A --node N1", "cannot be used with"],
+    ["comment create --draft R1 --content A --node N1 --parent C1", "cannot be used with"],
+    ["draft list.nodes --id R1 --type CLIP", "Allowed choices are SEQUENCE"],
+    ["file update.order --project P1", "required option '--file <id>' not specified"],
     ["comment create --file F1", "Pass --content, --anchor, or --attachment"],
     ["comment create --file F1 --content A --duration 3", "Use --duration only with --anchor"],
     ["comment create --file F1 --anchor 1.5", "must be a non-negative integer"],
     ["comment create --project P1 --anchor 1", "cannot be used with"],
-    ["comment-attachment upload --path a.txt", "Pass either --file or --project"],
+    ["comment-attachment upload --path a.txt", "Pass one of --file, --project."],
     ["config set", "Pass --base-url or --timeout-ms"],
     ["config set --timeout-ms 0", "must be a positive integer"],
     ["config set --base-url example.com", "must be an http or https URL"]

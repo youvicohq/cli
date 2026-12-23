@@ -8,9 +8,10 @@ export const registerCommentCommands: RegisterCommands = (program, { client, pri
 
     comment
         .command("list")
-        .description("List a file's or project's comments")
+        .description("List a file's, project's, or draft's comments")
         .option("--file <id>", "file ID")
         .addOption(new Option("--project <id>", "project ID").conflicts("file"))
+        .addOption(new Option("--draft <id>", "draft ID").conflicts(["file", "project"]))
         .addOption(new Option("--sort <field>", "sort field").choices(["createdAt", "anchor"] as const).default("createdAt" as const))
         .addOption(new Option("--direction <direction>", "sort direction").choices(["asc", "desc"] as const).default("asc" as const))
         .option("--keyword <keyword>", "search keyword")
@@ -19,14 +20,16 @@ export const registerCommentCommands: RegisterCommands = (program, { client, pri
         .option("--no-has-anchor", "only comments without a timestamp or page")
         .addOption(nextOption())
         .addOption(prevOption())
-        .action(async ({ file, project, sort, direction, user, ...filters }) => {
-            const target = requireTarget({ file, project });
+        .action(async ({ file, project, draft, sort, direction, user, ...filters }) => {
+            const target = requireTarget({ file, project, draft });
             const params = { ...filters, sort: { type: sort, direction }, users: user };
             const { comments } = await client();
 
-            print(target.type === "file"
-                ? await comments.listForFile(target.id, params)
-                : await comments.listForProject(target.id, params));
+            switch (target.type) {
+                case "file": return print(await comments.listForFile(target.id, params));
+                case "project": return print(await comments.listForProject(target.id, params));
+                case "draft": return print(await comments.listForDraft(target.id, params));
+            }
         });
 
     comment
@@ -45,16 +48,18 @@ export const registerCommentCommands: RegisterCommands = (program, { client, pri
 
     comment
         .command("create")
-        .description("Comment on a file or project")
+        .description("Comment on a file, project, or draft")
         .option("--file <id>", "file ID")
         .addOption(new Option("--project <id>", "project ID").conflicts(["file", "anchor", "duration"]))
+        .addOption(new Option("--draft <id>", "draft ID").conflicts(["file", "project"]))
+        .addOption(new Option("--node <id>", "draft node to comment on (default: the whole draft)").conflicts(["file", "project", "parent"]))
         .option("--content <content>", "comment text")
         .option("--parent <id>", "comment ID to reply to")
         .option("--attachment <id>", "uploaded comment attachment ID (repeatable)", collectReference)
-        .option("--anchor <number>", "video timestamp in milliseconds, or document page number", parseNonNegativeInteger)
+        .option("--anchor <number>", "video timestamp in milliseconds (from the start of --node, if set), or document page number", parseNonNegativeInteger)
         .option("--duration <number>", "duration in the same unit as --anchor", parseNonNegativeInteger)
-        .action(async ({ file, project, content, parent, attachment: attachments, anchor, duration }) => {
-            const target = requireTarget({ file, project });
+        .action(async ({ file, project, draft, node, content, parent, attachment: attachments, anchor, duration }) => {
+            const target = requireTarget({ file, project, draft });
 
             if (duration !== undefined && anchor === undefined) {
                 throw new Error("Use --duration only with --anchor.");
@@ -66,9 +71,11 @@ export const registerCommentCommands: RegisterCommands = (program, { client, pri
             const params = { content, parent: toReference(parent), attachments };
             const { comments } = await client();
 
-            print(target.type === "file"
-                ? await comments.createForFile(target.id, { ...params, anchor, duration })
-                : await comments.createForProject(target.id, params));
+            switch (target.type) {
+                case "file": return print(await comments.createForFile(target.id, { ...params, anchor, duration }));
+                case "project": return print(await comments.createForProject(target.id, params));
+                case "draft": return print(await comments.createForDraft(target.id, { ...params, node: toReference(node), anchor, duration }));
+            }
         });
 
     comment
