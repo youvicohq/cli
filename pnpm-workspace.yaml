@@ -2,4 +2,4 @@ allowBuilds:
   esbuild: true
   nx: true
 minimumReleaseAgeExclude:
-  - '@youvico/api@5.0.0'
+  - '@youvico/api@5.1.0'

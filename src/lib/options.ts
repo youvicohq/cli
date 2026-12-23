@@ -64,7 +64,7 @@ export function collectReference(id: string, previous: Reference[] | undefined) 
     return [...previous ?? [], { id }];
 }
 
-export type MemberInput = {
+type MemberInput = {
     user: Reference;
     role: AssignableProjectRole;
 };

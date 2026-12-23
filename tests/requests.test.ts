@@ -119,8 +119,8 @@ test.each<[command: string, method: string, url: string, body?: unknown]>([
     ["draft create --project P1 --name Teaser --type VIDEO", "POST", "/projects/P1/drafts", { name: "Teaser", type: "VIDEO" }],
     ["draft duplicate --id R1 --name Copy", "POST", "/drafts/R1/duplicate", { name: "Copy" }],
     ["draft list.nodes --id R1", "QUERY", "/drafts/R1/nodes", {}],
-    ["draft list.nodes --id R1 --ancestor N1 --type VIDEO --type TEXT --next N", "QUERY", "/drafts/R1/nodes", {
-        ancestor: { id: "N1" }, types: ["VIDEO", "TEXT"], next: "N"
+    ["draft list.nodes --id R1 --ancestor N1 --type VIDEO --type TEXT --limit 1000 --next N", "QUERY", "/drafts/R1/nodes", {
+        ancestor: { id: "N1" }, types: ["VIDEO", "TEXT"], limit: 1000, next: "N"
     }],
     ["draft list.node-rules --id R1 --type TRACK VIDEO", "QUERY", "/drafts/R1/node-rules", { types: ["TRACK", "VIDEO"] }],
 

@@ -5,7 +5,7 @@ import { Option } from "@commander-js/extra-typings";
 import type { DraftNodeType, UpdateDraftNodesParams } from "@youvico/api";
 
 import type { RegisterCommands } from "../lib/context.js";
-import { nextOption, prevOption, toReference, yesOption } from "../lib/options.js";
+import { nextOption, parsePositiveInteger, prevOption, toReference, yesOption } from "../lib/options.js";
 
 const nodeTypes = [
     "SEQUENCE", "TRACK", "VIDEO", "IMAGE", "AUDIO", "TEXT", "SUBTITLE", "SHAPE",
@@ -48,6 +48,7 @@ export const registerDraftCommands: RegisterCommands = (program, { client, print
         .requiredOption("--id <id>", "draft ID")
         .option("--ancestor <id>", "only nodes under this node, at any depth")
         .addOption(new Option("--type <type...>", "only nodes of these types").choices(nodeTypes))
+        .option("--limit <number>", "maximum nodes per page, up to 1000 (default: 50)", parsePositiveInteger)
         .addOption(nextOption())
         .addOption(prevOption())
         .action(async ({ id, ancestor, type: types, ...page }) => {

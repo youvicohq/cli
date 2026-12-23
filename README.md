@@ -76,6 +76,8 @@ youvico draft update.nodes --id <draft-id> --path ./changes.json
 }
 ```
 
+`draft list.nodes` returns 50 nodes per page, or up to 1,000 with `--limit`. A page can hold fewer when its nodes are large, so continue with `--next` until `page.next` is `null`.
+
 A node that cannot be placed is skipped and comes back with `"isApplied": false`, while the command still succeeds. An edit cannot be undone, so run `draft duplicate` before a large one.
 
 ### Output
